@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ArchiTools · Design calculators</title>
+<style>
+*{box-sizing:border-box}
+body{--paper:#f5f5ef;--card:white;--ink:#163831;--rule:#d6ded7;--mute:#526961;--accent:#cefa83;margin:auto;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+body.dark{--paper:#10231f;--card:#18312b;--ink:#eff9ed;--rule:#40534d;--mute:#b8ccc2;color-scheme:dark}
+main{width:min(1080px,92%);margin:auto}
+header,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{padding:21px 0;border-bottom:1px solid var(--rule)}
+strong{margin-right:auto;letter-spacing:-1px;font-size:23px}
+button,input{border:1px solid var(--rule);border-radius:8px;color:inherit;background:var(--card);font:inherit;padding:10px 15px}
+button{font-size:14px;font-weight:600;cursor:pointer}
+button:hover,input:focus{outline:2px solid #78a981}
+nav{display:flex;gap:7px;flex-wrap:wrap;margin:28px 0}
+nav button[aria-pressed=true],.primary{background:var(--accent);color:#18362e;border-color:transparent}
+article{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--rule);border-radius:18px;overflow:hidden;background:var(--card)}
+section,aside{padding:clamp(20px,4vw,46px);min-width:0}
+small{font:600 12px monospace;letter-spacing:1.6px;text-transform:uppercase}
+h1{font-size:clamp(30px,4vw,44px);line-height:1.1;letter-spacing:-1.6px;margin:12px 0}
+p,footer{color:var(--mute);font-size:14px}
+label{display:block;font-size:14px;font-weight:600;margin:18px 0}
+input{display:block;width:100%;margin-top:6px;background:var(--paper);font:20px monospace}
+aside{background-color:#103e36;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:24px 24px;color:white}
+aside small,b{color:#cefa83}
+svg{display:block;width:100%;max-height:210px;margin:14px auto}
+output div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0;border-top:1px solid #ffffff40;flex-wrap:wrap}
+b{font:600 20px monospace;overflow-wrap:anywhere}
+output div:first-child b{font-size:28px}
+footer{justify-content:space-between;margin:22px 0}a{color:inherit}
+@media(max-width:740px){article{grid-template-columns:1fr}nav{margin:18px 0}button{padding:9px 11px}}
+@media print{nav,button,footer a{display:none}article{display:block}*{color:black!important;background:white!important}section,aside{padding:12px}svg{max-height:130px}}
+</style>
+<main>
+<header><strong>◩ ArchiTools</strong><button id="theme">Dark mode</button><button class="primary" onclick="window.print()">Print / PDF</button></header>
+<nav aria-label="Calculators"></nav>
+<article>
+<section><small id="number"></small><h1></h1><p id="intro"></p>
+<form></form><button id="reset">Reset example</button></section>
+<aside><small>Design study &nbsp; / &nbsp; schematic</small>
+<svg viewBox="0 0 360 170" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"></svg>
+<output aria-live="polite"></output></aside>
+</article>
+<footer><span>For early design estimates only. Check local rules and project requirements.</span><a href="https://github.com/akshayrajarch-cmd/ArchiTools">Source on GitHub ↗</a></footer>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const tools=[
+['Site','Site analysis','Enter the plot area, building footprint and total counted floor area across all levels.',
+[['Plot area (m²)',1200],['Building footprint (m²)',420],['Counted floor area (m²)',1260]],
+(a,b,c)=>{
+ if(b>a)throw Error('The footprint cannot exceed the plot area.');
+ const size=Math.sqrt(b/a);
+ return [`M60 15H300V155H60Z M80 15V155 M280 15V155 M${180-100*size} ${85-60*size}h${200*size}v${120*size}h${-200*size}Z`,
+ ['Site coverage',100*b/a,'%'],['Floor area ratio',c/a,''],['Unbuilt area',a-b,'m²']];
+}],
+['Scale','Drawing scale','Convert a measured length on a printed plan to its full size. For 1:100, enter 100.',
+[['Drawing length (mm)',85],['Scale denominator',100]],
+(a,b)=>['M30 50H330V120H30Z '+Array.from({length:29},(_,i)=>'M'+(40+i*10)+' 50v'+(i%5===4?36:16)).join(' '),['Actual length',a*b/1000,'m'],['Actual length',a*b,'mm'],['Actual length',a*b/304.8,'ft']]],
+['Stairs','Straight stairs','One flight ending at the upper floor. The tread count is one less than the riser count. Landings are excluded.',
+[['Floor-to-floor height (mm)',3000],['Number of risers',18],['Tread depth (mm)',280]],
+(h,n,d)=>{
+ if(!Number.isInteger(n)||n<2||n>100)throw Error('Enter a whole number of risers from 2 to 100.');
+ return ['M20 150H40'+('v-'+130/n+'h'+280/(n-1)).repeat(n-1)+'v-'+130/n+'H340',['Riser height',h/n,'mm'],['Treads',n-1,''],['Horizontal run',(n-1)*d/1000,'m'],['Flight angle',Math.atan(h/n/d)*180/Math.PI,'°']];
+}],
+['Ramp','Ramp slope','Use the vertical rise and horizontal run of one straight segment. Exclude level landings.',
+[['Vertical rise (m)',0.75],['Horizontal run (m)',9]],
+(h,r)=>['M25 140L335 35V140Z M315 140V120H335',['Gradient',100*h/r,'%'],['Run per unit rise',r/h,''],['Sloped length',Math.hypot(h,r),'m'],['Angle',Math.atan(h/r)*180/Math.PI,'°']]],
+['Area','Area conversion','Convert square metres into common site and property units.',
+[['Area (m²)',1000]],
+a=>['M105 10H255V160H105Z M155 10V160 M205 10V160 M105 60H255 M105 110H255',['Square feet',a/0.09290304,'ft²'],['Square yards',a/0.83612736,'yd²'],['Hectares',a/10000,'ha'],['Acres',a/4046.8564224,'ac']]],
+['Concrete','Slab volume','Estimate a rectangular slab with uniform thickness. Use zero allowance for the net quantity.',
+[['Length (m)',8],['Width (m)',5],['Thickness (mm)',150],['Extra allowance (%)',5,true]],
+(l,w,t,p)=>['M30 80L135 20L330 75L225 135Z M30 80V100L225 155L330 95V75 M225 135V155',['With allowance',l*w*t/1000*(1+p/100),'m³'],['Net volume',l*w*t/1000,'m³'],['Plan area',l*w,'m²']]],
+['Parking','Parking estimate','Use your own gross area per space, including aisles and circulation. Actual capacity depends on layout.',
+[['Available area (m²)',900],['Gross area per space (m²)',30]],
+(a,s)=>['M30 15H330V155H30Z '+[80,130,180,230,280].map(x=>'M'+x+' 15v45 M'+x+' 155v-45').join(' '),['Whole spaces',Math.floor(Number((a/s).toPrecision(14))),''],['Area per space',s,'m²']]]
+];
+let active=0;
+function calculate(){
+ const out=$('output'),diagram=$('svg');
+ try{
+ const values=Array.from($('form').elements,(input,i)=>{
+ const v=input.valueAsNumber;
+ if(!Number.isFinite(v)||v<0||(!v&&!tools[active][3][i][2]))throw Error('Complete all fields with positive numbers. Extra allowance can be zero.');
+ return v;
+ });
+ const [path,...rows]=tools[active][4](...values);
+ if(rows.some(r=>!Number.isFinite(r[1])))throw Error('Use smaller input values.');
+ diagram.innerHTML='<path d="'+path+'"/>';
+ out.innerHTML=rows.map(([label,v,u])=>'<div>'+label+'<b>'+(v>0&&v<0.0001?v.toExponential(3):v.toLocaleString('en-US',{maximumFractionDigits:4}))+' '+u+'</b></div>').join('');
+ }catch(e){diagram.replaceChildren();out.textContent=e.message}
+}
+function select(i){
+ active=i;
+ const [name,title,description,fields]=tools[i];
+ $('#number').textContent='Calculator 0'+(i+1)+' / 07';
+ $('h1').textContent=title;
+ $('#intro').textContent=description;
+ $('form').innerHTML=fields.map(([label,value])=>'<label>'+label+'<input type="number" step="any" value="'+value+'" required></label>').join('');
+ document.querySelectorAll('nav button').forEach((el,j)=>el.setAttribute('aria-pressed',j===i));
+ calculate();
+}
+tools.forEach(([name],i)=>{
+ const btn=document.createElement('button');
+ btn.textContent=name;btn.onclick=()=>select(i);$('nav').append(btn);
+});
+$('form').oninput=calculate;
+$('form').onsubmit=e=>e.preventDefault();
+$('#reset').onclick=()=>select(active);
+$('#theme').onclick=e=>e.target.textContent=document.body.classList.toggle('dark')?'Light mode':'Dark mode';
+select(0);
+</script></html>
